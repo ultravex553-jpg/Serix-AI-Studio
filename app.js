@@ -7,9 +7,15 @@
 const STORE_KEY = "serix.studio.v1";
 
 const DEFAULT_CONFIG = {
+  mode: "free",
+  base: "https://text.pollinations.ai/openai",
+  model: "openai",
+  key: "",
+};
+
+const BYOK_DEFAULTS = {
   base: "https://api.openai.com/v1",
   model: "gpt-4o-mini",
-  key: "",
 };
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -38,8 +44,14 @@ function load() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
     if (raw && Array.isArray(raw.sessions)) {
+      const config = { ...DEFAULT_CONFIG, ...(raw.config || {}) };
+      if (!config.mode) config.mode = config.key ? "byok" : "free";
+      if (config.mode === "free" && (!config.base || config.base.includes("api.openai.com"))) {
+        config.base = DEFAULT_CONFIG.base;
+        config.model = DEFAULT_CONFIG.model;
+      }
       return {
-        config: { ...DEFAULT_CONFIG, ...(raw.config || {}) },
+        config,
         sessions: raw.sessions,
         activeId: raw.activeId || raw.sessions[0]?.id || null,
       };
@@ -96,10 +108,12 @@ function renderAll() {
 function syncChrome() {
   const s = activeSession();
   els.threadTitle.textContent = s?.title || "untitled session";
-  const live = Boolean(state.config.key);
+  const free = state.config.mode === "free";
+  const byok = state.config.mode === "byok" && Boolean(state.config.key);
+  const live = free || byok;
   els.keyState.dataset.state = live ? "live" : "demo";
-  els.keyStateText.textContent = live ? "Key connected" : "Demo mode";
-  els.modelChip.textContent = live ? state.config.model : "demo / serix-core";
+  els.keyStateText.textContent = free ? "Free mode" : byok ? "Key connected" : "No key";
+  els.modelChip.textContent = free ? `free / ${state.config.model}` : byok ? state.config.model : "no key";
 }
 
 function renderThread() {
@@ -228,6 +242,9 @@ function scrollBottom() {
   els.thread.scrollTop = els.thread.scrollHeight;
 }
 
+const isLive = () =>
+  state.config.mode === "free" || (state.config.mode === "byok" && Boolean(state.config.key));
+
 async function submit(text) {
   const content = text.trim();
   if (!content || streaming) return;
@@ -258,14 +275,17 @@ async function submit(text) {
 
   setStreaming(true);
   try {
-    if (state.config.key) {
+    if (isLive()) {
       await streamCompletion(s, assistant, body);
     } else {
       await demoReply(content, assistant, body);
     }
   } catch (err) {
     const msg = err?.message || String(err);
-    assistant.content = `**Request failed.** ${msg}\n\nCheck the base URL, model name, and key in Settings.`;
+    const hint = /40[13]|429/.test(msg)
+      ? "\n\nOpen **Settings** and switch to **Free mode** — no key needed."
+      : "\n\nCheck the base URL and model name in Settings.";
+    assistant.content = `**Request failed.** ${msg}${hint}`;
     body.innerHTML = renderMarkdown(assistant.content);
     logLine(`error: ${msg}`, "err");
   } finally {
@@ -289,12 +309,12 @@ async function streamCompletion(session, assistant, body) {
   abortRef = new AbortController();
   logLine(`POST ${url}`);
 
+  const headers = { "Content-Type": "application/json" };
+  if (key) headers.Authorization = `Bearer ${key}`;
+
   const res = await fetch(url, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${key}`,
-    },
+    headers,
     body: JSON.stringify({
       model,
       stream: true,
@@ -348,6 +368,13 @@ async function streamCompletion(session, assistant, body) {
     }
   }
 
+  if (!assistant.content && buffer.trim()) {
+    try {
+      const whole = JSON.parse(buffer);
+      assistant.content = whole.choices?.[0]?.message?.content || "";
+    } catch (_) { /* not JSON either */ }
+  }
+
   body.innerHTML = renderMarkdown(assistant.content || "_Empty response._");
   logLine("stream complete");
 }
@@ -398,21 +425,62 @@ for await (const chunk of res.body) {
 }
 
 /* ── settings ──────────────────────────────────────────── */
+let draftMode = "free";
+
+function applyModeUI() {
+  const free = draftMode === "free";
+  $$("#modeSwitch .seg-btn").forEach((b) =>
+    b.classList.toggle("is-active", b.dataset.mode === draftMode)
+  );
+  $("#cfgKey").disabled = free;
+  $("#keyField").classList.toggle("is-muted", free);
+  if (free) {
+    $("#cfgKey").value = "";
+    if (!$("#cfgBase").value || $("#cfgBase").value.includes("api.openai.com")) {
+      $("#cfgBase").value = DEFAULT_CONFIG.base;
+    }
+    if (!$("#cfgModel").value || $("#cfgModel").value === BYOK_DEFAULTS.model) {
+      $("#cfgModel").value = DEFAULT_CONFIG.model;
+    }
+    $("#cfgNote").textContent =
+      "Free mode calls a public endpoint. No key, no signup — expect rate limits.";
+  } else {
+    if ($("#cfgBase").value.includes("pollinations")) $("#cfgBase").value = BYOK_DEFAULTS.base;
+    if ($("#cfgModel").value === DEFAULT_CONFIG.model) $("#cfgModel").value = BYOK_DEFAULTS.model;
+    $("#cfgNote").textContent =
+      "Stored only in this browser. Use a scoped key with a spend limit.";
+  }
+}
+
 function openSettings() {
+  draftMode = state.config.mode === "byok" ? "byok" : "free";
   $("#cfgBase").value = state.config.base;
   $("#cfgModel").value = state.config.model;
   $("#cfgKey").value = state.config.key;
+  applyModeUI();
   els.settings.showModal();
 }
 
 function saveSettings(event) {
   event.preventDefault();
-  state.config.base = $("#cfgBase").value.trim() || DEFAULT_CONFIG.base;
-  state.config.model = $("#cfgModel").value.trim() || DEFAULT_CONFIG.model;
-  state.config.key = $("#cfgKey").value.trim();
+  const key = $("#cfgKey").value.trim();
+  if (draftMode === "byok" && !key) {
+    $("#cfgNote").textContent = "Enter a key, or switch to Free mode.";
+    return;
+  }
+  state.config.mode = draftMode;
+  if (draftMode === "free") {
+    state.config.base = $("#cfgBase").value.trim() || DEFAULT_CONFIG.base;
+    state.config.model = $("#cfgModel").value.trim() || DEFAULT_CONFIG.model;
+    state.config.key = "";
+  } else {
+    state.config.base = $("#cfgBase").value.trim() || BYOK_DEFAULTS.base;
+    state.config.model = $("#cfgModel").value.trim() || BYOK_DEFAULTS.model;
+    state.config.key = key;
+  }
   save();
   syncChrome();
-  logLine(state.config.key ? "key saved" : "demo mode");
+  logLine(draftMode === "free" ? "free mode" : "key saved");
   els.settings.close();
 }
 
@@ -454,11 +522,25 @@ $("#openSettings2").addEventListener("click", openSettings);
 $("#cancelSettings").addEventListener("click", () => els.settings.close());
 $("#settingsForm").addEventListener("submit", saveSettings);
 $("#forgetKey").addEventListener("click", () => {
+  state.config.mode = "free";
   state.config.key = "";
+  state.config.base = DEFAULT_CONFIG.base;
+  state.config.model = DEFAULT_CONFIG.model;
+  draftMode = "free";
   $("#cfgKey").value = "";
+  $("#cfgBase").value = DEFAULT_CONFIG.base;
+  $("#cfgModel").value = DEFAULT_CONFIG.model;
+  applyModeUI();
   save();
   syncChrome();
-  logLine("key forgotten");
+  logLine("switched to free mode");
+});
+
+$$("#modeSwitch .seg-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    draftMode = btn.dataset.mode;
+    applyModeUI();
+  });
 });
 
 $("#settings").addEventListener("click", (e) => {

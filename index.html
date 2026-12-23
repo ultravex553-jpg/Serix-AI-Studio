@@ -85,8 +85,8 @@
         </div>
       </form>
       <p class="disclaimer">
-        Keys stay in this browser. Serix never proxies your traffic.
-        <button class="link-btn" id="openSettings2" type="button">Configure a key</button>
+        Free mode needs no key. Or connect your own — it stays in this browser.
+        <button class="link-btn" id="openSettings2" type="button">Settings</button>
       </p>
     </div>
   </main>
@@ -146,10 +146,18 @@
     </header>
 
     <p class="settings-copy">
-      Serix AI Studio is <strong>bring-your-own-key</strong>. Paste an API key for any
-      OpenAI-compatible endpoint. It is stored in this browser's <code>localStorage</code>
-      and sent only to the endpoint you choose.
+      <strong>Free mode</strong> needs no key at all — it uses a public model endpoint.
+      Switch to <strong>your own key</strong> for better models, then paste a key for any
+      OpenAI-compatible endpoint. Keys stay in this browser's <code>localStorage</code>.
     </p>
+
+    <div class="field">
+      <span>Mode</span>
+      <div class="segmented" id="modeSwitch" role="group" aria-label="Mode">
+        <button type="button" class="seg-btn is-active" data-mode="free">Free — no key</button>
+        <button type="button" class="seg-btn" data-mode="byok">My own key</button>
+      </div>
+    </div>
 
     <label class="field">
       <span>API base URL</span>
@@ -161,12 +169,12 @@
       <input type="text" id="cfgModel" placeholder="gpt-4o-mini" spellcheck="false" />
     </label>
 
-    <label class="field">
+    <label class="field" id="keyField">
       <span>API key</span>
       <input type="password" id="cfgKey" placeholder="sk-…" spellcheck="false" autocomplete="off" />
     </label>
 
-    <p class="field-note" id="cfgNote">Leave the key blank to stay in demo mode.</p>
+    <p class="field-note" id="cfgNote"></p>
 
     <footer class="settings-foot">
       <button class="ghost-btn danger" type="button" id="forgetKey">Forget key</button>

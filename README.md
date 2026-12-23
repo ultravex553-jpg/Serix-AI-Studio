@@ -18,24 +18,26 @@ the source, assets, or branding of `app.all-hands.dev`. OpenHands itself is open
 source and worth reading if you want the real thing — this is a small, original
 studio you own end to end.
 
-## Bring your own key (important)
+## Two modes
 
-This project **cannot ship an API key**, free or otherwise. Model access is billed
-by the provider you choose, and no static site can hand out unlimited free
-inference. What it does instead:
+**Free mode (default).** No key, no signup. The studio calls a public,
+OpenAI-compatible endpoint (`https://text.pollinations.ai/openai`). It works out of
+the box, but it is a shared public service: expect rate limits, queueing, and no
+uptime guarantee. Don't put anything private through it.
 
-1. You open **Settings** and paste a key from a provider you control.
-2. The key is stored in your browser's `localStorage`.
-3. Requests go straight from your browser to the endpoint you set. There is no
-   proxy, no middle server, and nothing is logged anywhere but your own console panel.
-
-Leave the key blank to run in **demo mode** with scripted replies, so the UI is
-fully explorable without spending anything.
+**Bring your own key.** Better models, your own limits, your own privacy. Open
+**Settings**, switch to *My own key*, and paste a key for any OpenAI-compatible
+endpoint. The key is stored in your browser's `localStorage` and sent straight to
+the endpoint you set. There is no proxy and no middle server.
 
 > Anyone with access to the browser profile can read `localStorage`. Use a scoped
 > key with a spend limit, and never commit a key to this repository.
 
-### Compatible endpoints
+This project **cannot ship a shared unlimited API key** — no static site can, and
+publishing one would leak it immediately. Free mode is the honest version of
+"works without a key": a public endpoint with real limits.
+
+### Compatible endpoints (BYOK mode)
 
 Anything that speaks the OpenAI `POST /v1/chat/completions` streaming API, for example:
 
@@ -86,7 +88,7 @@ four static files.
 - Streaming responses over server-sent events
 - Markdown rendering with copyable code blocks
 - Multiple sessions, persisted locally
-- Demo mode when no key is configured
+- Free mode with no key required, plus bring-your-own-key
 - Responsive down to phone width
 - No dependencies, no telemetry, no tracking
 
