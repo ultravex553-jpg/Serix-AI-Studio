@@ -286,6 +286,7 @@ async function submit(text) {
       ? "\n\nOpen **Settings** and switch to **Free mode** — no key needed."
       : "\n\nCheck the base URL and model name in Settings.";
     assistant.content = `**Request failed.** ${msg}${hint}`;
+    assistant.failed = true;
     body.innerHTML = renderMarkdown(assistant.content);
     logLine(`error: ${msg}`, "err");
   } finally {
@@ -307,6 +308,7 @@ async function streamCompletion(session, assistant, body) {
   const { base, model, key } = state.config;
   const url = `${base.replace(/\/+$/, "")}/chat/completions`;
   abortRef = new AbortController();
+  const timeout = setTimeout(() => abortRef.abort(), 90_000);
   logLine(`POST ${url}`);
 
   const headers = { "Content-Type": "application/json" };
@@ -320,7 +322,7 @@ async function streamCompletion(session, assistant, body) {
       model,
       stream: true,
       messages: session.messages
-        .filter((m) => m.content)
+        .filter((m) => m.content && !m.failed)
         .map(({ role, content }) => ({ role, content })),
     }),
     signal: abortRef.signal,
@@ -376,6 +378,7 @@ async function streamCompletion(session, assistant, body) {
     } catch (_) { /* not JSON either */ }
   }
 
+  clearTimeout(timeout);
   body.innerHTML = renderMarkdown(assistant.content || "_Empty response._");
   logLine("stream complete");
 }
