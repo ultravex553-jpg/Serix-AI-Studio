@@ -447,12 +447,8 @@ function switchMode(mode) {
   draftMode = mode;
   if (mode === "free") {
     $("#cfgKey").value = "";
-    if (!$("#cfgBase").value || $("#cfgBase").value.includes("api.openai.com")) {
-      $("#cfgBase").value = DEFAULT_CONFIG.base;
-    }
-    if (!$("#cfgModel").value || $("#cfgModel").value === BYOK_DEFAULTS.model) {
-      $("#cfgModel").value = DEFAULT_CONFIG.model;
-    }
+    $("#cfgBase").value = DEFAULT_CONFIG.base;
+    $("#cfgModel").value = DEFAULT_CONFIG.model;
   } else {
     if ($("#cfgBase").value.includes("pollinations")) $("#cfgBase").value = BYOK_DEFAULTS.base;
     if ($("#cfgModel").value === DEFAULT_CONFIG.model) $("#cfgModel").value = BYOK_DEFAULTS.model;
