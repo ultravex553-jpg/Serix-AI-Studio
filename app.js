@@ -310,7 +310,8 @@ async function streamCompletion(session, assistant, body) {
   logLine(`POST ${url}`);
 
   const headers = { "Content-Type": "application/json" };
-  if (key) headers.Authorization = `Bearer ${key}`;
+  // The free endpoint rejects requests with no Authorization header at all.
+  headers.Authorization = `Bearer ${key || "serix-free"}`;
 
   const res = await fetch(url, {
     method: "POST",
