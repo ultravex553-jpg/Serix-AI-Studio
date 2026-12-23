@@ -432,9 +432,20 @@ function applyModeUI() {
   $$("#modeSwitch .seg-btn").forEach((b) =>
     b.classList.toggle("is-active", b.dataset.mode === draftMode)
   );
-  $("#cfgKey").disabled = free;
-  $("#keyField").classList.toggle("is-muted", free);
-  if (free) {
+  const keyInput = $("#cfgKey");
+  if (keyInput) keyInput.disabled = free;
+  $("#keyField")?.classList.toggle("is-muted", free);
+  const note = $("#cfgNote");
+  if (note) {
+    note.textContent = free
+      ? "Free mode calls a public endpoint. No key, no signup — expect rate limits."
+      : "Stored only in this browser. Use a scoped key with a spend limit.";
+  }
+}
+
+function switchMode(mode) {
+  draftMode = mode;
+  if (mode === "free") {
     $("#cfgKey").value = "";
     if (!$("#cfgBase").value || $("#cfgBase").value.includes("api.openai.com")) {
       $("#cfgBase").value = DEFAULT_CONFIG.base;
@@ -442,14 +453,11 @@ function applyModeUI() {
     if (!$("#cfgModel").value || $("#cfgModel").value === BYOK_DEFAULTS.model) {
       $("#cfgModel").value = DEFAULT_CONFIG.model;
     }
-    $("#cfgNote").textContent =
-      "Free mode calls a public endpoint. No key, no signup — expect rate limits.";
   } else {
     if ($("#cfgBase").value.includes("pollinations")) $("#cfgBase").value = BYOK_DEFAULTS.base;
     if ($("#cfgModel").value === DEFAULT_CONFIG.model) $("#cfgModel").value = BYOK_DEFAULTS.model;
-    $("#cfgNote").textContent =
-      "Stored only in this browser. Use a scoped key with a spend limit.";
   }
+  applyModeUI();
 }
 
 function openSettings() {
@@ -465,7 +473,8 @@ function saveSettings(event) {
   event.preventDefault();
   const key = $("#cfgKey").value.trim();
   if (draftMode === "byok" && !key) {
-    $("#cfgNote").textContent = "Enter a key, or switch to Free mode.";
+    const note = $("#cfgNote");
+    if (note) note.textContent = "Enter a key, or switch to Free mode.";
     return;
   }
   state.config.mode = draftMode;
@@ -526,21 +535,15 @@ $("#forgetKey").addEventListener("click", () => {
   state.config.key = "";
   state.config.base = DEFAULT_CONFIG.base;
   state.config.model = DEFAULT_CONFIG.model;
-  draftMode = "free";
   $("#cfgKey").value = "";
-  $("#cfgBase").value = DEFAULT_CONFIG.base;
-  $("#cfgModel").value = DEFAULT_CONFIG.model;
-  applyModeUI();
+  switchMode("free");
   save();
   syncChrome();
   logLine("switched to free mode");
 });
 
 $$("#modeSwitch .seg-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    draftMode = btn.dataset.mode;
-    applyModeUI();
-  });
+  btn.addEventListener("click", () => switchMode(btn.dataset.mode));
 });
 
 $("#settings").addEventListener("click", (e) => {
